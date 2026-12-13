@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.5](https://github.com/kindlingai/cli/compare/v0.4.4...v0.4.5) (2026-12-13)
+
+
+### Features
+
+* **cli:** add detect workload, /v1/detect routing, recipe weights.file/classes, and host CPU backend ([#71](https://github.com/kindlingai/cli/issues/71)) ([9182955](https://github.com/kindlingai/cli/commit/91829559c616ae943588feb5a9516e8efb3be3c4))
+
 ## [0.4.4](https://github.com/kindlingai/cli/compare/v0.4.3...v0.4.4) (2026-12-13)
 
 
