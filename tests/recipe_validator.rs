@@ -91,6 +91,94 @@ fn rejects_unsafe_config_paths() {
 }
 
 #[test]
+fn accepts_and_rejects_weights_file() {
+    let ok = [
+        r#"name = "yolo26m"
+
+[weights]
+hf = "Ultralytics/YOLO26@070ac3c51435984d992ba92eb3f234daf4e4500d"
+file = "yolo26m.pt"
+
+[serve]
+task = "detect"
+served_model_name = "yolo26m"
+image_size = 640
+weight_dtype = "f32"
+"#,
+        r#"name = "yolo26m"
+
+[weights]
+hf = "Ultralytics/YOLO26@070ac3c51435984d992ba92eb3f234daf4e4500d"
+file = "weights/yolo26m.pt"
+
+[profile.pose.weights]
+file = "yolo26s-pose.pt"
+"#,
+    ];
+    for toml in ok {
+        let validated = validate_recipe(toml).unwrap_or_else(|e| panic!("rejected {toml}: {e}"));
+        assert_eq!(validated.repos, vec!["Ultralytics/YOLO26"]);
+    }
+
+    for bad_file in [
+        "",
+        "/etc/passwd",
+        "../yolo26m.pt",
+        "a/../yolo26m.pt",
+        ".hidden.pt",
+        "~/yolo26m.pt",
+        "a\\\\b.pt",
+        "C:/yolo26m.pt",
+        "a//b.pt",
+        "a/",
+    ] {
+        let toml = format!(
+            "name = \"t\"\n[weights]\nhf = \"Ultralytics/YOLO26@070ac3c51435984d992ba92eb3f234daf4e4500d\"\nfile = \"{bad_file}\"\n"
+        );
+        assert!(
+            validate_recipe(&toml).is_err(),
+            "accepted unsafe weights.file `{bad_file}`"
+        );
+    }
+    let bad_type = "name = \"t\"\n[weights]\nhf = \"Ultralytics/YOLO26@070ac3c51435984d992ba92eb3f234daf4e4500d\"\nfile = 42\n";
+    assert!(validate_recipe(bad_type).is_err());
+}
+
+#[test]
+fn accepts_and_rejects_serve_classes() {
+    let ok = [
+        "[serve]\ntask = \"detect\"\nclasses = \"person,car,paper bag,wheelie bin\"\n",
+        "[serve]\ntask = \"detect\"\nclasses = [\"person\", \"car\", \"paper bag\", \"wheelie bin\"]\n",
+        "[weights.extra]\nclip = \"kindlingai/mobileclip2-b@0123456789abcdef0123456789abcdef01234567\"\n[serve]\ntask = \"detect\"\nclasses = \"person,dog\"\n",
+        "[profile.custom.serve]\nclasses = [\"person\", \"bicycle\"]\n[profile.default]\nunset = [\"classes\"]\n",
+    ];
+    for toml in ok {
+        assert_eq!(check(toml), Ok(()), "{toml}");
+    }
+
+    let bad = [
+        "[serve]\nclasses = \"\"\n",
+        "[serve]\nclasses = \"   \"\n",
+        "[serve]\nclasses = \",,,\"\n",
+        "[serve]\nclasses = \" , , \"\n",
+        "[serve]\nclasses = []\n",
+        "[serve]\nclasses = [\"\"]\n",
+        "[serve]\nclasses = [\"person\", \"  \"]\n",
+        "[serve]\nclasses = 42\n",
+        "[serve]\nclasses = true\n",
+        "[serve]\nclasses = [\"person\", 123]\n",
+        "[serve]\nclasses = \"/etc/passwd\"\n",
+        "[serve]\nclasses = \"../classes.txt\"\n",
+        "[serve]\nclasses = [\"person\", \"a/b\"]\n",
+        "[serve]\nclasses = \"~classes\"\n",
+        "[serve]\nclasses = \".hidden\"\n",
+    ];
+    for toml in bad {
+        assert!(check(toml).is_err(), "accepted {toml}");
+    }
+}
+
+#[test]
 fn rejects_unsafe_draft_tables() {
     for toml in [
         "[draft]\nmodule = \"x\"\n",
